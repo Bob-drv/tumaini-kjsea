@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tumaini Big JJ // Grade 9 KJSEA Vision</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #05050a;
+      color: #f8fafc;
+      font-family: Georgia, serif;
+      min-height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+    }
+    canvas#stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+    .top-title {
+      position: relative;
+      z-index: 1;
+      font-size: clamp(20px, 5vw, 30px);
+      font-weight: bold;
+      color: #ffebb4;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+      text-align: center;
+      margin-top: 6px;
+    }
+    .msg-card {
+      position: relative;
+      z-index: 1;
+      display: none;
+      width: 100%;
+      max-width: 540px;
+      background: rgba(8, 12, 24, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(234, 179, 8, 0.55);
+      border-radius: 18px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+      text-align: left;
+    }
+    .msg-header {
+      font-size: clamp(20px, 4.8vw, 26px);
+      font-weight: bold;
+      color: #ffdf80;
+      margin-bottom: 12px;
+    }
+    .msg-body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: clamp(14px, 3.6vw, 16px);
+      line-height: 1.6;
+      color: #ebf5ff;
+      white-space: pre-wrap;
+    }
+    .bottom-bar {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .btn {
+      background: rgba(14, 165, 233, 0.2);
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      font-family: 'Courier New', monospace;
+      font-weight: bold;
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #38bdf8; color: #05050a; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div class="top-title" id="top-title">Bro had a vision...</div>
+
+  <div class="msg-card" id="msg-card">
+    <div class="msg-header" id="msg-header"></div>
+    <div class="msg-body" id="msg-body"></div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn" id="next-btn" onclick="advanceStage()">NEXT / REPLAY ▶</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    });
+
+    const BASES = ['sis1', 'sis2', 'sis3', 'sis4'];
+    const EXTS = ['.jpg', '.jpeg', '.jpg.jpeg', '.png'];
+    const images = [];
+    let photoIdx = 0, particles = [], frame = 0, zoom = 1.0, textMode = false;
+
+    // Preload all available photos
+    BASES.forEach((b) => {
+      let i = 0;
+      const tryNext = () => {
+        if (i >= EXTS.length) return;
+        const img = new Image();
+        img.onload = () => {
+          images.push(img);
+          if (images.length === 1) buildParticles(img);
+        };
+        img.onerror = () => { i++; tryNext(); };
+        img.src = b + EXTS[i];
+      };
+      tryNext();
+    });
+
+    function buildParticles(img) {
+      particles = [];
+      frame = 0;
+      zoom = 1.0;
+      const maxW = W * 0.82, maxH = H * 0.72;
+      const scale = Math.min(maxW / img.width, maxH / img.height);
+      const dw = Math.floor(img.width * scale);
+      const dh = Math.floor(img.height * scale);
+      const ox = Math.floor((W - dw) / 2);
+      const oy = Math.floor((H - dh) / 2);
+
+      const off = document.createElement('canvas');
+      off.width = dw; off.height = dh;
+      const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0, dw, dh);
+      const data = octx.getImageData(0, 0, dw, dh).data;
+
+      const step = W < 600 ? 4 : 5;
+      for (let y = 0; y < dh; y += step) {
+        for (let x = 0; x < dw; x += step) {
+          const p = (y * dw + x) * 4;
+          const r = data[p], g = data[p + 1], b = data[p + 2];
+          if (r + g + b > 20) {
+            particles.push({
+              x: Math.random() * W,
+              y: Math.random() * H,
+              tx: ox + x,
+              ty: oy + y,
+              vx: (Math.random() - 0.5) * 1.2,
+              vy: (Math.random() - 0.5) * 1.2,
+              spd: 0.055 + Math.random() * 0.055,
+              rad: step === 4 ? 2 : 2.5,
+              col: `rgb(${r},${g},${b})`
+            });
+          }
+        }
+      }
+    }
+
+    const headerStr = "My dearest Tumaini Big JJ,";
+    const bodyStr =
+      "All the very best in your Grade 9 exams! 🌟📚\n\n" +
+      "I've watched how much work and heart you've put into getting to this moment, and I have zero doubt you're going to shine. Stay calm, take a deep breath before every paper, read every question carefully, and trust what you know.\n\n" +
+      "You're more than ready for this — go smash those KJSEA exams and claim that Exceeding Expectations (EE)! I'm rooting for you all the way to Senior School and beyond. You've got this, Sis! 💪🏽🎓✨";
+
+    let typeTimer = null;
+    function startTypewriter() {
+      clearInterval(typeTimer);
+      const hEl = document.getElementById('msg-header');
+      const bEl = document.getElementById('msg-body');
+      hEl.textContent = ''; bEl.textContent = '';
+      let idx = 0;
+      const total = headerStr.length + bodyStr.length;
+      typeTimer = setInterval(() => {
+        if (idx < headerStr.length) {
+          hEl.textContent += headerStr[idx];
+        } else {
+          bEl.textContent += bodyStr[idx - headerStr.length];
+        }
+        idx++;
+        if (idx >= total) clearInterval(typeTimer);
+      }, 26);
+    }
+
+    function advanceStage() {
+      if (!textMode && photoIdx + 1 < images.length) {
+        photoIdx++;
+        buildParticles(images[photoIdx]);
+      } else if (!textMode) {
+        textMode = true;
+        document.getElementById('top-title').textContent = "Grade 9 KJSEA Mission 🌟";
+        document.getElementById('msg-card').style.display = 'block';
+        particles = particles.slice(0, 320);
+        startTypewriter();
+      } else {
+        textMode = false;
+        photoIdx = 0;
+        document.getElementById('msg-card').style.display = 'none';
+        if (images[0]) buildParticles(images[0]);
+      }
+    }
+
+    function loop() {
+      ctx.fillStyle = '#05050a';
+      ctx.fillRect(0, 0, W, H);
+      frame++;
+
+      if (!textMode) {
+        if (frame > 130) zoom = Math.min(1.28, zoom + 0.0016);
+        const cx = W / 2, cy = H / 2;
+
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += (p.tx - p.x) * p.spd;
+          p.y += (p.ty - p.y) * p.spd;
+          const dx = cx + (p.x - cx) * zoom;
+          const dy = cy + (p.y - cy) * zoom;
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(dx, dy, p.rad * zoom, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const titleEl = document.getElementById('top-title');
+        if (frame < 85 && photoIdx === 0) {
+          titleEl.textContent = "Bro had a vision...";
+        } else if (images.length > 0) {
+          titleEl.textContent = `Tumaini Big JJ (${photoIdx + 1}/${images.length})`;
+        }
+
+        if (frame > 290 && images.length > 0) advanceStage();
+      } else {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x = (p.x + p.vx + W) % W;
+          p.y = (p.y + p.vy + H) % H;
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
